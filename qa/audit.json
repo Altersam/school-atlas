@@ -1,0 +1,68 @@
+{
+  "sha256": "f841a4e3e0ee38216aacd5919439645d04eef6d07b1345bfae666c05a40c2bf6",
+  "status": {
+    "text": 2559,
+    "related": 4513,
+    "legacy": 48,
+    "future": 107,
+    "extra": 872
+  },
+  "nodes": 9865,
+  "edges": 37116,
+  "components": 1,
+  "systems": 137,
+  "uniqueCrossPairs": 9991,
+  "byType": {
+    "contains": 9833,
+    "challenge": 202,
+    "project": 68,
+    "reading": 108,
+    "prepare": 141,
+    "apply": 232,
+    "explain": 88,
+    "practice": 66,
+    "explore": 52,
+    "requires": 100,
+    "bridge": 571,
+    "same": 84,
+    "system": 7086,
+    "later": 953,
+    "example": 1835,
+    "course": 513,
+    "peer": 15184
+  },
+  "topic": {
+    "count": 1121,
+    "neighboursExcludingHierarchy": {
+      "4": 172,
+      "5": 91,
+      "6": 141,
+      "7": 146,
+      "8": 258,
+      "9": 259,
+      "10": 54
+    },
+    "crossSubject": 1121,
+    "noCrossEvenViaTopic": 0
+  },
+  "detail": {
+    "count": 8099,
+    "neighboursExcludingHierarchy": {
+      "4": 4130,
+      "5": 1099,
+      "6": 555,
+      "7": 605,
+      "8": 740,
+      "9": 457,
+      "10": 513
+    },
+    "crossSubject": 3142,
+    "noCrossEvenViaTopic": 0
+  },
+  "programs": {
+    "verifiedHashes": 44,
+    "distinctPages": 742,
+    "subtopicsWithPage": 7790,
+    "textWithoutSharedStem": 0
+  }
+}

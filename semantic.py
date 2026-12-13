@@ -69,6 +69,7 @@ def form_graph(data,rows):
                 connect(ch,page,'contains')
     for a,relation,b,note in imported['edges']:
         connect(bookid[a],bookid[b],relation,note)
+    from relations import enrich, eligible, evidence
     # A common method alone is insufficient for a semantic edge.
     systems=[]; keysets=defaultdict(set)
     # Resolve ambiguous words by discipline, e.g. transport in cell biology vs traffic.
@@ -85,63 +86,27 @@ def form_graph(data,rows):
         'Вопрос и ответ':'math stat','Предложение и смысл':'econ soc','Время и режим':'law math','Дерево и иерархия':'art','Уравнение как модель':'info',
         'Равенство и баланс':'ai geo music orks pe','Давление в среде':'stat info math','Транспорт и инфраструктура':'bio','Архитектура и пространство':'law','Обмен и торговля':'bio chem',
     }
+    reject=defaultdict(set)
+    for system,*keys in rows('exclusions.csv'):
+        assert set(keys)<=lookup.keys(),set(keys)-lookup.keys()
+        reject[system].update(keys)
     for n,(name,question,*patterns) in enumerate(rows('systems.csv')):
         rx=re.compile(r'(?<!\w)(?:'+'|'.join(patterns)+')')
         members=[]
         for i,(key,title,s,g,kind,*_) in enumerate(nodes):
-            if kind=='subject':continue
+            if kind=='subject' or key in reject[name]:continue
             if s in blocked.get(name,'').split():continue
             if name=="Архитектура и пространство" and re.search(r'земск|стоглав|соборн',title,re.I):continue
             if name=="Классификация живого" and s in ('info','ai','stat'):continue
             if name=="Изменчивость признаков" and s not in ('stat','bio'):continue
             if kind=='page' and ' · ' in title:continue
-            if rx.search(title.lower().replace("ё","е")):
+            if rx.search(title.lower().replace("ё","е")) and eligible(name,s,title):
                 members.append(i);keysets[i].add(n)
         assert len({nodes[i][2] for i in members})>=2,('Narrow focus',name,len(members))
         systems.append([name,question,members])
-    # For each domain, use the closest grades and prefer pairs sharing more than one idea.
-    # Limit fan-out. The complete system can always be explored separately.
-    for n,(_,_,members) in enumerate(systems):
-        for i in members:
-            key,_,s,g,kind,*_=nodes[i]
-            def weight(j):
-                d=nodes[j]
-                return (-len(keysets[i]&keysets[j]),abs(d[3]-g) if d[3] and g else 3,
-                        d[4]!=kind,(j-13*i)%len(nodes))
-            peers=sorted((j for j in members if nodes[j][2]!=s),key=weight)
-            used=set()
-            for j in peers:
-                if nodes[j][2] in used:continue
-                connect(key,nodes[j][0],'system',n)
-                used.add(nodes[j][2])
-                if len(used)==2:break
-            older=[j for j in members if nodes[j][2]==s and 0<g<nodes[j][3] and kind==nodes[j][4]]
-            if older:connect(key,nodes[min(older,key=weight)][0],'later',n)
-    for a,b,note in rows('steps.csv'):
-        connect(a,b,'requires',note)
-    # Exact repeated concepts in different courses/grades are another, independent signal.
-    shared=defaultdict(list)
-    for k,title,s,g,kind,*_ in nodes:
-        cleaned=' '.join(re.findall(r'[а-яa-z0-9]+',title.lower().replace("ё","е")))
-        if kind in ('topic','detail','page') and len(cleaned)>=8:
-            shared[cleaned].append(k)
-    for group in shared.values():
-        for i,k in enumerate(group):
-            for other in group[i+1:]:
-                if nodes[lookup[k]][2:4]!=nodes[lookup[other]][2:4]:
-                    connect(k,other,'same')
-    # Use one explicitly labelled transfer example where a topic otherwise has no
-    # cross-subject neighbour within the class. No all-to-all method cliques.
-    local={i for a,b,*_ in edges if nodes[a][2]!=nodes[b][2] and nodes[a][3]==nodes[b][3] for i in (a,b)}
-    coverage=Counter()
-    for key,t in topics.items():
-        if lookup[key] in local:continue
-        peers=[v for v in topics.values() if v['s']!=t['s'] and v['k']==t['k'] and v['g']==t['g']]
-        assert peers,key
-        target=min(peers,key=lambda v:(coverage[v['id']],subjects[v['s']]['group']==subjects[t['s']]['group'],v['id']))
-        connect(key,target['id'],'method',t['k'])
-        coverage[target['id']]+=1
-        local.update((lookup[key],lookup[target['id']]))
+    for a,b,note in rows('steps.csv'):connect(a,b,'requires',note)
+    enrich(nodes,lookup,edges,systems,rows,connect)
+    reviews=evidence(rows,nodes,docs)
     degrees=Counter(i for a,b,*_ in edges for i in [a,b])
     assert len(degrees)==len(nodes)
     kinds=Counter(n[4] for n in nodes)
@@ -152,4 +117,4 @@ def form_graph(data,rows):
                  cross=cross,systems=len(systems),references=len(refs),documents=len(docs),
                  bySubject=dict(depth),systemNodes=len(keysets))
     print(json.dumps(summary,ensure_ascii=False))
-    data['network']=dict(nodes=nodes,edges=edges,systems=systems,summary=summary,refs=refs)
+    data['network']=dict(nodes=nodes,edges=edges,systems=systems,summary=summary,refs=refs,review=reviews,docs={k:d["url"] for k,d in docs.items()})

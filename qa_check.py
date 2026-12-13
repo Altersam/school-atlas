@@ -33,9 +33,9 @@ AUDIT=r"""()=>{
  };
  for(const t of topics){
   const cards=neighbours(t);
-  check(cards.length>0&&cards.length<=4&&cards.some(c=>c.u.g===t.g),t.id);
-  for(const {u,q} of cards){
-   check(t.s!==u.s&&(!q?t.k===u.k:bridges[u.id].some(c=>c.t===t&&c.q===q)),t.id+' -> '+u.id);
+  check(cards.length>0&&cards.length<=4,t.id);
+  for(const {u,e} of cards){
+   check(t.s!==u.s&&e.t===u&&dots[t.id].edges.includes(e)&&!!humanEdge(e),t.id+' -> '+u.id);
    out.topicLinks++
   }
   inspect(topic(t));out.rendered++
@@ -115,10 +115,19 @@ NETWORK=r"""()=>{
   }
   if(t.kind==='topic'){
    check(t.kids.length>=5,t.title);
-   check(t.edges.some(e=>e.t.s!==t.s&&e.t.g===t.g),t.id+' no peer');
+   check(t.edges.some(e=>e.t.s!==t.s),t.id+' no peer');
   }
   if(t.kind==='detail')check(upOf(t).kind==='topic'&&upOf(t).g===t.g,t.id);
+  if(['topic','detail'].includes(t.kind)){
+    const near=around(t);
+    check(near.length>=4&&near.length<=10&&near.some(e=>e.t.s!==t.s),'bad neighbourhood '+t.id);
+    check(near.every(e=>humanEdge(e)&&(e.via?upOf(t):t).edges.some(k=>k.type===e.type&&k.t===e.t)),t.id+' unsupported jump');
+  }
   const html=panelCard(t,0,'',all);
+  if(t.kind==='detail'){
+    const [status,id,p]=net.review[t.id];
+    check(html.includes('proof '+status)&&(!p||html.includes(net.docs[id]+'#page='+p+'"')),t.id+' source');
+  }
   check(!/undefined|\[object Object\]/.test(html),'card '+t.id);
   for(const [,key] of html.matchAll(/href="#graph\/\d+\/([^"/]+)(?:\/[^"]+)?"/g))check(Object.hasOwn(dots,key),key);
   for(const e of t.edges){
@@ -147,7 +156,11 @@ def graph_checks(page,w):
         page.screenshot(path=QA/("graph.png" if w==1440 else "graph-mobile.png"))
         canvas=page.locator('#constellation')
         box=canvas.bounding_box()
-        x,y=box["width"]*.46,box["height"]*.34
+        root=page.locator('.atlasGraph')
+        assert root.get_attribute('data-leaves')=='0'
+        x,y=map(float,root.get_attribute('data-anchor').split(','))
+        page.click('#magnify')
+        assert page.get_attribute('#magnify','aria-pressed')=='true'
         page.mouse.move(box["x"]+x,box["y"]+y)
         page.wait_for_selector('#bubble:visible')
         assert page.locator('#bubble strong').inner_text().strip()
@@ -161,6 +174,29 @@ def graph_checks(page,w):
         page.locator('#fit').click()
         page.locator('#magnify').click()
         assert page.get_attribute('#magnify','aria-pressed')=='false'
+        for level in [1,2,0]:
+            page.click(f'[data-level="{level}"]')
+            page.wait_for_timeout(580)
+            assert root.get_attribute('data-level')==str(level),[level,root.get_attribute('data-level')]
+            if level==2:
+                assert int(root.get_attribute('data-leaves'))>0
+                page.screenshot(path=QA/('details.png' if w==1440 else 'details-mobile.png'))
+            if level==1:assert int(root.get_attribute('data-topics'))>0
+            if level==0:assert root.get_attribute('data-leaves')=='0'
+        if w==1440:
+            page.mouse.move(box['x']+x,box['y']+y)
+            for _ in range(10):
+                page.mouse.wheel(0,-135)
+                page.wait_for_timeout(48)
+            page.wait_for_function("document.querySelector('.atlasGraph').dataset.level==='2'")
+            page.wait_for_selector('[data-leaf]')
+            x1,y1,target=root.get_attribute('data-leaf').split(',')
+            canvas.click(position={'x':float(x1),'y':float(y1)})
+            page.wait_for_selector('.satellite')
+            assert page.url.endswith('/'+target)
+            page.click('#leaveOrbit')
+            page.click('#fit')
+            report['wheel']='revealed and selected '+target
         page.select_option('#gs','phys')
         page.wait_for_function("document.querySelector('.atlasGraph')?.dataset.filter==='phys'")
         page.select_option('#gk','k2')
@@ -190,6 +226,17 @@ def graph_checks(page,w):
             page.screenshot(path=QA/'path.png')
         visit(page,'graph/0/phys9.4-1')
         page.wait_for_selector('.pTop:has-text("Подтема")')
+        page.wait_for_selector('.proof a[href*="#page="]')
+        page.click('.orbitOpen')
+        page.wait_for_selector('.satellite')
+        assert 4<=page.locator('.satellite').count()<=10
+        assert page.locator('.satellite').evaluate_all("bs=>bs.every(b=>b.scrollHeight<=b.clientHeight+1)")
+        page.screenshot(path=QA/('neighbours.png' if w==1440 else 'neighbours-mobile.png'))
+        dest=page.locator('.satellite').first.get_attribute('data-jump')
+        page.locator('.satellite').first.click()
+        page.wait_for_function('t=>location.hash.endsWith(t)',arg=dest)
+        page.click('#leaveOrbit')
+        assert page.locator('#orbit').is_hidden()
         visit(page,'graph/0/ach0p0')
         page.wait_for_selector('.pTop:has-text("Материал Alterna")')
         assert page.locator('#inspector a.read').get_attribute('href').startswith('https://ai.alterna-edu.ru/')
@@ -285,6 +332,38 @@ with sync_playwright() as pw:
         options["executable_path"]=os.environ["ATLAS_WEBKIT"]
     br=getattr(pw,engine).launch(**options)
     run(br,engine,widths)
+    if engine=='chromium':
+        pg=br.new_page(viewport=dict(width=390,height=844),is_mobile=True,has_touch=True,offline=True)
+        pg.on("pageerror",lambda e: errors.append([engine,str(e)]))
+        visit(pg,'graph/0')
+        pg.wait_for_selector('[data-anchor]')
+        x,y=map(float,pg.locator('.atlasGraph').get_attribute('data-anchor').split(','))
+        pg.locator('#constellation').tap(position=dict(x=x,y=y))
+        pg.wait_for_selector('.pTitle')
+        pg.wait_for_timeout(520)
+        assert pg.get_attribute('.atlasGraph','data-level')=='1'
+        rect=pg.locator('#constellation').bounding_box()
+        cx,cy=rect['x']+rect['width']/2,rect['y']+rect['height']/2
+        session=pg.context.new_cdp_session(pg)
+        for i,dist in enumerate([20,24,32,49,74,102,127]):
+            session.send('Input.dispatchTouchEvent',dict(type='touchMove' if i else 'touchStart',touchPoints=[dict(x=cx+d,y=cy,id=j) for j,d in enumerate((-dist,dist))]))
+            pg.wait_for_timeout(48)
+        session.send('Input.dispatchTouchEvent',dict(type='touchEnd',touchPoints=[]))
+        pg.wait_for_selector('[data-level="2"].atlasGraph[data-leaf]')
+        x,y,target=pg.locator('.atlasGraph').get_attribute('data-leaf').split(',')
+        pg.locator('#constellation').tap(position=dict(x=float(x),y=float(y)))
+        pg.wait_for_selector('.satellite')
+        assert pg.url.endswith('/'+target)
+        report['pinch']='revealed and selected '+target
+        visit(pg,'graph/0/phys9.4-1')
+        pg.wait_for_selector('.orbitOpen')
+        pg.locator('.orbitOpen').tap()
+        pg.wait_for_selector('.satellite')
+        pg.screenshot(path=QA/'tap-chromium.png')
+        pg.locator('.satellite').first.tap()
+        assert 'phys9.4-1' not in pg.url
+        report['touch']='subject zoom and satellite navigation'
+        pg.close()
     br.close()
 print("Errors",len(errors),errors[:5],flush=True)
 assert not errors

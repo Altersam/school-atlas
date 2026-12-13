@@ -96,12 +96,17 @@ function pair(a,b,q,caption){
 function choose(s,g,n){
  return `<label class="choose" ${tint(s)}>${art(s)}<span>${S[s].name}</span>${ico('down')}<span class="select-hit"><select id="side${n}" aria-label="${n===1?'Первый':'Второй'} предмет">${books.filter(b=>has(b,g)).map(b=>`<option value="${b.id}" ${s===b.id?'selected':''}>${b.name}</option>`).join('')}</select></span></label>`;
 }
+function exerciseRow(v){
+ return `<a class="row" href="${v.kind==='topic'?'#topic/'+v.id:dotLink(v)}" ${tint(v.s)}>${art(v.s)}<div><span class="by">${desc(v)}</span><strong>${v.title}</strong></div>${ico('more',16)}</a>`
+}
 function compare(g,x,y){
  const aa=filterG(byBook[x],g),bb=filterG(byBook[y],g);
  const shared=skills.filter(k=>aa.some(t=>t.k===k.id)&&bb.some(t=>t.k===k.id));
  const links=L.filter(({a,b})=>(!g||T[a].g===g)&&[x,y].includes(T[a].s)&&[x,y].includes(T[b].s));
  const projs=filterG(P,g).filter(p=>[x,y].every(s=>p.steps.some(z=>T[z.id].s===s)));
  const direct=links.map(({a,b,q})=>pair(...(T[a].s===x?[T[a],T[b]]:[T[b],T[a]]),q,'Совместное задание · '+T[a].g+' класс')).join('');
+ const examples=assignments.filter(({a,b})=>(a.s===x&&b.s===y||a.s===y&&b.s===x)&&(!g||a.g===g&&b.g===g))
+  .map(({a,b,q})=>`<section class="pair"><div class="eyebrow">${ico('links',16)} Совместное задание</div><strong>${q}</strong><div class="twins">${(a.s===x?[a,b]:[b,a]).map(exerciseRow).join('')}</div></section>`).join('');
  const common=shared.map(k=>{
   const sides=[aa,bb].map(arr=>arr.filter(t=>t.k===k.id));
   const dist=t=>Math.min(...sides[1].map(u=>Math.abs(u.g-t.g)));
@@ -110,7 +115,7 @@ function compare(g,x,y){
   return `<section class="pair common"><a class="eyebrow" href="#skill/${k.id}/${g}">${k.title} ${ico('arrow',15)}</a><p>${k.tip}</p><div class="twins">${row(a)}${row(b)}</div></section>`
  }).join('');
  const more=projs.length?h2('Проекты вместе')+projectsGrid(projs):'';
- if(!direct&&!common&&!more){
+ if(!direct&&!examples&&!common&&!more){
   const paths=books.filter(b=>b.id!==x&&b.id!==y&&has(b,g)).map(b=>{
    const pool=filterG(byBook[b.id],g);
    const p=pool.find(t=>aa.some(a=>a.k===t.k)),q=pool.find(t=>bb.some(a=>a.k===t.k));
@@ -118,12 +123,12 @@ function compare(g,x,y){
   }).filter(Boolean);
   return `<p class="muted">Прямой связи в этой подборке пока нет. ${paths.length?'Попробуй перейти через третий предмет.':'Выбери другую пару или все классы.'}</p>`+paths.slice(0,2).join('');
  }
- return direct+more+(common?h2('Общие приёмы',shared.length)+common:'');
+ return direct+examples+more+(common?h2('Общие приёмы',shared.length)+common:'');
 }
 function matrix(g,chosen){
  const bs=books.filter(b=>has(b,g)),s=bs.some(b=>b.id===chosen)?chosen:features[g][0];
  const methods=Object.fromEntries(bs.map(b=>[b.id,uniq(filterG(byBook[b.id],g).map(t=>t.k))]));
- const extras=[...L.filter(link=>!g||T[link.a].g===g).map(({a,b})=>[T[a].s,T[b].s]),...filterG(P,g).map(p=>p.steps.map(z=>T[z.id].s))];
+ const extras=[...assignments.filter(({a,b})=>!g||a.g===g&&b.g===g).map(({a,b})=>[a.s,b.s]),...L.filter(link=>!g||T[link.a].g===g).map(({a,b})=>[T[a].s,T[b].s]),...filterG(P,g).map(p=>p.steps.map(z=>T[z.id].s))];
  function connection(a,b){
   const n=methods[a].filter(k=>methods[b].includes(k)).length;
   const gold=extras.some(ss=>ss.includes(a)&&ss.includes(b));
@@ -186,34 +191,36 @@ function project(p){
  }).join('')}</div>`;
 }
 function neighbours(t){
- const seen=new Set([t.s]),cards=[];
- const add=(u,q)=>{
-  if(seen.has(u.s)||cards.length===4)return;
-  cards.push({u,q}); seen.add(u.s)
- };
- for(const {t:u,q} of bridges[t.id])add(u,q);
- const peers=byKey[t.k].filter(u=>u.s!==t.s).sort((a,b)=>
-  Math.abs(t.g-a.g)-Math.abs(t.g-b.g)||(a.g-b.g)||Number(S[a.s].group===S[t.s].group)-Number(S[b.s].group===S[t.s].group)||Number(!!S[a.s].tag)-Number(!!S[b.s].tag));
- for(const u of peers)add(u);
+ const candidates=distinct(ordered(dots[t.id]).filter(e=>e.t.s!==t.s&&e.type!=='contains'));
+ const cards=[],seen=new Set();
+ for(const preferNew of [true,false]){
+  for(const e of candidates){
+   if(cards.length===4)return cards;
+   const u=e.t;
+   if(preferNew&&seen.has(u.s)||cards.some(c=>c.u===u))continue;
+   seen.add(u.s);cards.push({u,e})
+  }
+ }
  return cards
 }
-function mapCard({u,q},i){
- return `<a class="sat pos${i}" ${tint(u.s)} href="#topic/${u.id}">
- <div class="sathead">${art(u.s)}<div>${sub(u)}<strong>${u.title}</strong></div>${ico('more',16)}</div>
- <span class="kind">${ico(q?'links':'spark',15)} ${q?'Совместное задание':K[u.k].title}</span><p>${q||u.q}</p></a>`;
+function mapCard({u,e},i){
+ const href=u.kind==='topic'?'#topic/'+u.id:dotLink(u);
+ return `<a class="sat pos${i}" ${tint(u.s)} href="${href}">
+ <div class="sathead">${art(u.s)}<div><span class="by">${desc(u)}</span><strong>${u.title}</strong></div>${ico('more',16)}</div>
+ <span class="kind">${ico('links',15)} ${humanEdge(e)}</span><p>${reason(e)||summaryOf(u)}</p></a>`
 }
 function topic(t,p){
  const k=K[t.k], cards=neighbours(t);
- const extra=bridges[t.id].filter(({t:u})=>!cards.some(c=>u===c.u));
+ const extra=bridges[t.id].filter(({t:u})=>!cards.some(c=>u.id===c.u.id));
  const ps=P.filter(r=>r.steps.some(z=>z.id===t.id));
- const same=byKey[t.k].filter(u=>u.s!==t.s&&u.g===t.g&&!cards.some(c=>u===c.u));
+ const same=byKey[t.k].filter(u=>u.s!==t.s&&u.g===t.g&&!cards.some(c=>u.id===c.u.id));
  let track='';
  if(p&&ps.includes(p)){
   const i=p.steps.findIndex(z=>z.id===t.id),n=p.steps[i+1];
   track=`<div class="track"><div><a href="#project/${p.id}" class="by">${p.title} · Шаг ${i+1} из ${p.steps.length}</a><p>${p.steps[i].task}</p></div><a class="btn" href="#${n?'topic/'+n.id+'/'+p.id:'project/'+p.id}">${n?'Дальше':'К проекту'}${ico('arrow')}</a></div>`;
  }
  return `<div class="crumb">${back('book/'+t.s+'/'+t.g,S[t.s].name+' · '+t.g+' класс')}<a href="#books/${t.g}">Предметы класса</a></div>${track}
- <div class="map" id="map"><svg id="threads" aria-hidden="true"></svg>
+ <div class="map neighbours${cards.length}" id="map"><svg id="threads" aria-hidden="true"></svg>
  <section class="focus" ${tint(t.s)}>${art(t.s)}${sub(t)}<h1>${t.title}</h1><p>${t.q}</p>
  <a href="#skill/${k.id}/0" class="method"><span class="by">${ico('spark',16)} ${k.title} ${ico('arrow',16)}</span><p>${k.tip}</p></a></section>
  <div class="mobcap">Связи с другими предметами</div>
@@ -240,6 +247,8 @@ function connect(){
 let activeG=0;
 const normalize=s=>s.toLowerCase().replace(/ё/g,'е').replace(/[^a-zа-я0-9]+/g,' ').trim();
 /* NETWORK */
+const assignments=net.edges.filter(([a,b,k])=>k==='bridge'||k==='challenge'&&!L.some(e=>e.a===dotList[a].id&&e.b===dotList[b].id))
+ .map(([a,b,k,q])=>({a:dotList[a],b:dotList[b],q}));
 const index=[
  ...dotList.filter(v=>['detail','chapter','page'].includes(v.kind)).map(v=>({v,text:[v.title,desc(v),upOf(v).title,...v.sections]})),
  ...themes.map(th=>({th,text:[th.title,th.q]})),

@@ -1,5 +1,5 @@
 {
-  "sha256": "6285b3660cef15b6b5dc81c3700387c0438ce1583d2a908fd7f9a5556333a26d",
+  "sha256": "f841a4e3e0ee38216aacd5919439645d04eef6d07b1345bfae666c05a40c2bf6",
   "browsers": [
     {
       "name": "chromium",
@@ -52,17 +52,17 @@
     ],
     "rendered": 1121,
     "subjectPairs": 496,
-    "withExamples": 122,
+    "withExamples": 230,
     "withMethod": 496,
     "withNeither": 0,
     "pairViews": 2107,
-    "topicLinks": 4475,
+    "topicLinks": 4054,
     "projectSteps": 90,
-    "checkedUrls": 65419
+    "checkedUrls": 70148
   },
   "network": {
     "nodes": 9865,
-    "edges": 19483,
+    "edges": 37116,
     "kinds": {
       "subject": 32,
       "topic": 1121,
@@ -72,7 +72,7 @@
     },
     "types": {
       "contains": 9833,
-      "challenge": 88,
+      "challenge": 202,
       "project": 68,
       "reading": 108,
       "prepare": 141,
@@ -80,17 +80,20 @@
       "explain": 88,
       "practice": 66,
       "explore": 52,
-      "system": 6161,
-      "later": 2011,
       "requires": 100,
-      "same": 86,
-      "method": 449
+      "bridge": 571,
+      "same": 84,
+      "system": 7086,
+      "later": 953,
+      "example": 1835,
+      "course": 513,
+      "peer": 15184
     },
-    "distinctPairs": 19169,
-    "cross": 7005,
-    "systems": 94,
+    "distinctPairs": 37107,
+    "cross": 10000,
+    "systems": 137,
     "references": 146,
-    "documents": 43,
+    "documents": 44,
     "bySubject": {
       "math": 382,
       "alg": 262,
@@ -125,11 +128,14 @@
       "draft": 68,
       "ai": 199
     },
-    "systemNodes": 3253,
+    "systemNodes": 3406,
     "connected": 9865,
     "bookUrls": 540,
     "panels": 9865
   },
+  "wheel": "revealed and selected math1.1-1",
+  "pinch": "revealed and selected math1.1-4",
+  "touch": "subject zoom and satellite navigation",
   "offline": true,
   "errors": 0
 }
