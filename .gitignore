@@ -10,3 +10,8 @@ qa/*
 *.zip
 .DS_Store
 Thumbs.db
+!qa/graph.png
+!qa/graph-mobile.png
+!qa/lens.png
+!qa/path.png
+!qa/tap-chromium.png

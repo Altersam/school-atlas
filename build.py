@@ -84,7 +84,9 @@ def uri(path,mime):
     return 'data:'+mime+';base64,'+base64.b64encode(Path(path).read_bytes()).decode()
 
 def build():
+    from semantic import form_graph
     data=generate()
+    form_graph(data,rows)
     assets=''
     for font in sorted(Path('fonts').glob('*.woff2')):
         _,sub,w,_=font.stem.split('-')
@@ -93,8 +95,8 @@ def build():
     for letter in "ab":
         assets+=".art."+letter+"{background-image:url("+uri(f"images/icons-{letter}.webp","image/webp")+")}\n"
     raw=json.dumps(data,ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')
-    html=read('template.html').replace('/* STYLE */',assets+read('style.css')).replace(
-        '/* DATA */',raw).replace('/* SCRIPT */',read('app.js')).replace(
+    html=read('template.html').replace('/* STYLE */',assets+read('style.css')+'\n'+read('network.css')).replace(
+        '/* DATA */',raw).replace('/* SCRIPT */',read('app.js').replace('/* NETWORK */',read('network.js'))).replace(
         '/* LICENSE */',read('fonts/MANROPE-OFL.txt').replace('--','—'))
     Path('index.html').write_bytes(html.encode())
     print("index.html",Path('index.html').stat().st_size,"bytes")

@@ -4,6 +4,7 @@ const books=Object.values(S),topics=Object.values(T),skills=Object.values(K);
 const $=id=>document.getElementById(id);
 const groups=['','Математика и информатика','Природа и её законы','Языки и литература','Человек и общество','Искусство, труд и спорт','Дополнительные курсы'];
 const stroke={
+ graph:'M6 4a2 2 0 1 1-4 0 2 2 0 1 1 4 0M22 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M13 20a2 2 0 1 1-4 0 2 2 0 1 1 4 0M6 4l12 3M5 6l5 12m2 0 7-9',
  search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',
  arrow:'M4 12h16m-7-7 7 7-7 7',more:'m9 6 6 6-6 6',back:'M20 12H4m7-7-7 7 7 7',close:'M6 6l12 12M6 18 18 6',
  help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6M12 7.5h.01',
@@ -74,7 +75,7 @@ function home(g){
 }
 function book(b,g){
  const s=b.id,arr=filterG(byBook[s],g);
- return back('books/'+g,'Предметы')+`<section class="booktop" ${tint(s)}>${art(s)}${head(b.name,[tag(s,g),range(b),num(arr.length),b.note].filter(Boolean).join(' · '))}</section>`+
+ return back('books/'+g,'Предметы')+`<section class="booktop" ${tint(s)}>${art(s)}<div>${head(b.name,[tag(s,g),range(b),num(arr.length),num(arr.reduce((c,t)=>c+dots[t.id].kids.length,0),'подтема подтемы подтем'),b.note].filter(Boolean).join(' · '))}<a class="by gbook" href="#graph/${g}/_/${s}">Показать на графе ${ico('arrow',15)}</a></div></section>`+
  (b.start===b.end?'':picker(g,'book/'+s,grades.filter(n=>has(b,n))))+
  uniq(arr.map(t=>t.g)).map(n=>h2(n+' класс',tag(s,n))+`<div class="rows">${filterG(arr,n).map(t=>`<a href="#topic/${t.id}" class="row" ${tint(s)}><div><span class="by">${K[t.k].title}</span><strong>${t.title}</strong><p>${t.q}</p></div>${ico('more')}</a>`).join('')}</div>`).join('')
 }
@@ -219,6 +220,7 @@ function topic(t,p){
  ${cards.map(mapCard).join('')}</div>
  <div class="mapbottom"><span>Выбери соседнюю тему, чтобы переместить её в центр.</span><a class="btn" href="#skill/${k.id}/0">Все темы с этим приёмом · ${byKey[k.id].length} ${ico('arrow')}</a></div>
  ${extra.map(({t:u,q})=>pair(t,u,q,'Совместное задание')).join('')}
+ ${networkShortcut(t)}
  ${ps.length?h2('В проектах')+projectsGrid(ps):''}
  ${same.length?h2('Тот же приём в '+t.g+' классе')+grid(same):''}
  ${h2('Ещё по предмету «'+S[t.s].name+'»',t.g+' класс')+grid(byBook[t.s].filter(u=>u.g===t.g&&u!==t),false,false)}`;
@@ -237,7 +239,10 @@ function connect(){
 }
 let activeG=0;
 const normalize=s=>s.toLowerCase().replace(/ё/g,'е').replace(/[^a-zа-я0-9]+/g,' ').trim();
+/* NETWORK */
 const index=[
+ ...dotList.filter(v=>['detail','chapter','page'].includes(v.kind)).map(v=>({v,text:[v.title,desc(v),upOf(v).title,...v.sections]})),
+ ...themes.map(th=>({th,text:[th.title,th.q]})),
  ...books.map(b=>({type:'Предметы',b,text:[b.name,b.note,b.id==='ai'?'ИИ':b.id==='art'?'ИЗО':b.id==='second'?'второй иностранный':'']})),
  ...P.map(p=>({type:'Проекты',p,text:[p.title,p.goal,p.g+' класс',...p.steps.map(z=>z.task)]})),
  ...skills.map(k=>({type:'Приёмы',k,text:[k.title,k.tip]})),
@@ -245,6 +250,7 @@ const index=[
 ].map(item=>({...item,n:normalize(item.text.join(' ')),title:normalize(item.text[0])}));
 function find(){
  const val=normalize($('query').value),words=val.split(' ');
+ if(routeFrom){routeResults(val,words);return}
  if(!val){
   $('results').innerHTML=`<div class="suggest"><p>Поиск по всем классам</p>${['Симметрия','График','Масштаб','Ритм','Нейрон','ИИ','Сказка'].map(s=>`<button data-q="${s}">${s}</button>`).join('')}</div>`;
   return
@@ -253,7 +259,9 @@ function find(){
  const rank=r=>Number(r.title===val)*100+Number(r.title.startsWith(val))*30+Number(r.title.includes(val))*16+Number(r.b!==undefined)*8+Number(activeG&&r.t?.g===activeG)*6+Number(r.n.includes(val))*2;
  list.sort((a,b)=>rank(b)-rank(a));
  const label=list.length?`Найдено ${list.length}${list.length>80?' · показаны первые 80':''}`:'Совпадений нет. Попробуй часть слова или другой запрос.';
- $('results').innerHTML=`<p class="muted" role="status">${label}</p>`+list.slice(0,80).map(({b,p,k,t})=>{
+ $('results').innerHTML=`<p class="muted" role="status">${label}</p>`+list.slice(0,80).map(({b,p,k,t,v,th})=>{
+  if(v)return `<a href="${dotLink(v)}" class="row" ${tint(v.s)}>${art(v.s)}<div><span class="by">${desc(v)}</span><strong>${v.title}</strong><p>${upOf(v).title}</p></div>${ico('more')}</a>`;
+  if(th)return `<a class="row" href="#graph/0/_/${th.id}">${ico('graph')}<div><span class="by">Система связей</span><strong>${th.title}</strong></div>${ico('more')}</a>`;
   if(t)return row(t,false);
   const a=b||p||k,href=b?'book/'+a.id+'/'+(has(b,activeG)?activeG:0):p?'project/'+a.id:'skill/'+a.id+'/0';
   return `<a href="#${href}" class="row">${b?art(b.id):ico(p?'projects':'spark',30)}<div><span class="by">${b?'Предмет · '+range(b):p?'Проект · '+p.g+' класс':'Приём'}</span><strong>${a.name||a.title}</strong></div>${ico('more')}</a>`
@@ -264,11 +272,16 @@ function openSearch(){
 }
 const resize=new ResizeObserver(()=>connect());
 function render(){
+ releaseNet();
  const [page,x,y,z]=location.hash.slice(1).split('/');
  let g=grade(x),html,tab='books';
  const p=P.find(p=>p.id===x);
  const own=(obj,key)=>Object.hasOwn(obj,key)?obj[key]:null;
- if(page==='book'&&own(S,x)){
+ if(page==='path'&&own(dots,x)&&own(dots,y)){
+  tab='graph';g=0;html=graphIntro(0,x,'',dots[y])
+ }else if(!page||page==='graph'){
+  tab='graph';html=graphIntro(g,y,z)
+ }else if(page==='book'&&own(S,x)){
   g=has(S[x],grade(y))?grade(y):0;
   html=book(S[x],g)
  }else if(page==='topic'&&own(T,x)){
@@ -283,10 +296,11 @@ function render(){
   tab='projects';g=p?p.g:g;html=p?project(p):projects(g)
  }else html=home(g);
  activeG=g;
- $('nav').innerHTML=[['books','Предметы'],['links','Связи'],['projects','Проекты']].map(([key,title])=>`<a href="#${key==='links'?'matrix':key}/${g}" ${tab===key?'aria-current="page"':''}>${ico(key)}${title}</a>`).join('');
+ $('nav').innerHTML=[['graph','Граф'],['books','Предметы'],['links','Связи'],['projects','Проекты']].map(([key,title])=>`<a href="#${key==='links'?'matrix':key}/${g}" ${tab===key?'aria-current="page"':''}>${ico(key)}${title}</a>`).join('');
  $('content').innerHTML=html;
  document.title=($('content').querySelector('h1')?.textContent||'Атлас')+' · Alterna';
  resize.disconnect();
+ if($('constellation'))runGraph(document.querySelector('.atlasGraph'));
  if($('map')){resize.observe($('map'));connect()}
  if(page==='matrix'){
   $('side1').onchange=()=>{location.hash='matrix/'+g+'/'+$('side1').value}
