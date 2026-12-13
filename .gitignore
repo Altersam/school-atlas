@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+qa/*
+!qa/desktop.png
+!qa/mobile.png
+!qa/map.png
+!qa/mobile-map.png
+!qa/matrix.png
+!qa/report.json
+*.zip
+.DS_Store
+Thumbs.db

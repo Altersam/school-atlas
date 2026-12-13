@@ -1,0 +1,65 @@
+{
+  "sha256": "ba80b63ff5edaf4096c863632141b03db960ed7f02d6ce0befc3f37cf66e34f0",
+  "browsers": [
+    {
+      "name": "chromium",
+      "version": "148.0.7778.96",
+      "widths": [
+        1440,
+        1024,
+        915,
+        768,
+        412,
+        375,
+        320
+      ],
+      "interactions": "OK"
+    },
+    {
+      "name": "webkit",
+      "version": "26.4",
+      "widths": [
+        390,
+        320,
+        768,
+        1280
+      ],
+      "interactions": "OK"
+    }
+  ],
+  "graph": {
+    "subjects": 32,
+    "grades": 185,
+    "topics": 895,
+    "methods": 26,
+    "curated": 88,
+    "projects": 22,
+    "methodPairs": 17265,
+    "uniquePairs": 17344,
+    "sameGrade": 895,
+    "byGrade": [
+      42,
+      49,
+      49,
+      56,
+      70,
+      72,
+      102,
+      114,
+      112,
+      115,
+      114
+    ],
+    "rendered": 895,
+    "subjectPairs": 496,
+    "withExamples": 122,
+    "withMethod": 496,
+    "withNeither": 0,
+    "pairViews": 2107,
+    "topicLinks": 3571,
+    "projectSteps": 90,
+    "checkedUrls": 46138
+  },
+  "offline": true,
+  "errors": 0
+}
